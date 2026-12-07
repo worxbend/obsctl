@@ -49,6 +49,7 @@ module Obsctl
           yaml.scalar "host"; yaml.scalar @connection.host
           yaml.scalar "port"; yaml.scalar @connection.port
           yaml.scalar "tls"; yaml.scalar @connection.tls
+          write_relay_tls(yaml)
           if password_env = @connection.password_env
             yaml.scalar "password_env"; yaml.scalar password_env
           end
@@ -57,6 +58,22 @@ module Obsctl
           end
           yaml.scalar "connect_timeout_ms"; yaml.scalar @connection.connect_timeout_ms
           yaml.scalar "request_timeout_ms"; yaml.scalar @connection.request_timeout_ms
+        end
+      end
+
+      private def write_relay_tls(yaml : YAML::Builder) : Nil
+        if certificate = @connection.client_certificate_file
+          yaml.scalar "client_certificate_file"; yaml.scalar certificate
+        end
+        if env_name = @connection.client_certificate_password_env
+          unless env_name.empty?
+            yaml.scalar "client_certificate_password_env"; yaml.scalar env_name
+          end
+        end
+        fingerprints = @connection.relay_fingerprints
+        unless fingerprints.empty?
+          yaml.scalar "relay_fingerprints"
+          yaml.sequence { fingerprints.each { |fingerprint| yaml.scalar fingerprint } }
         end
       end
 

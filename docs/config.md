@@ -81,8 +81,16 @@ environment lookup. Top-level `reconnect` takes precedence over legacy
 
 `connection.tls: true` dials `wss://` instead of `ws://`. obs-websocket itself
 only serves plain `ws://`, so this is for an OBS behind a TLS-terminating proxy
-or tunnel. The certificate is verified against the system trust store, and
-`connection.host` must match the name on it.
+or tunnel. With no `connection.relay_fingerprints`, the certificate is verified
+against the system trust store, and `connection.host` must match the name on it.
+`relay_fingerprints` is a list of `sha256:` plus 64 hex digits. When it is
+non-empty, the server leaf is accepted only if its fingerprint is in the list.
+A self-signed relay certificate works; a public CA is not also required.
+`connection.client_certificate_file` is a PKCS#12 to present.
+`connection.client_certificate_password_env` is the name of the environment
+variable that holds that file's password, never the password. An empty value
+means the file has no password. All three keys are optional. `tls: false`
+dials `ws://` and ignores them. The OBS password handshake still runs.
 
 The TUI accepts 41 built-in themes: the 29 matching the Rust reference, plus 12
 `vivid` palettes — near-black grounds under a two-colour gradient that changes

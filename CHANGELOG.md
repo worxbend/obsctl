@@ -13,8 +13,15 @@ development; the `Unreleased` section below becomes that version at tag time.
 ### Added
 
 - `connection.tls: true` dials `wss://` instead of `ws://`, for an OBS behind a
-  TLS-terminating proxy or tunnel. The certificate is verified against the
-  system trust store. Shared with obsctl-rs.
+  TLS-terminating proxy or tunnel. With no `connection.relay_fingerprints`, the
+  certificate is verified against the system trust store. A non-empty list
+  accepts the server only when the leaf fingerprint (`sha256:` and 64 hex
+  digits) matches, including a self-signed relay certificate, and does not also
+  require a public CA. `connection.client_certificate_file` is an optional
+  PKCS#12 to present. `connection.client_certificate_password_env` names the
+  variable that holds its password; an empty name means the file has no
+  password. `tls: false` still dials `ws://` and ignores those three fields.
+  The OBS password handshake is unchanged. The key names match obsctl-rs.
 
 ## [1.0.2] - 2026-10-13
 

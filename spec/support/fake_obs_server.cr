@@ -1,6 +1,7 @@
 require "http/server"
 require "http/web_socket"
 require "json"
+require "openssl"
 require "../../src/obsctl/config/config"
 require "../../src/obsctl/obs/protocol/event_subscription"
 
@@ -82,10 +83,15 @@ module Obsctl
         # that is not obs-websocket 5.x would. Lets a spec prove the handshake
         # reports a protocol mismatch instead of leaking a raw `KeyError`.
         @omit_hello_rpc_version : Bool = false,
+        @tls : OpenSSL::SSL::Context::Server? = nil,
       )
         @host = "127.0.0.1"
         @server = HTTP::Server.new([websocket_handler])
-        address = @server.bind_tcp(@host, port || 0)
+        address = if tls = @tls
+                    @server.bind_tls(@host, port || 0, tls)
+                  else
+                    @server.bind_tcp(@host, port || 0)
+                  end
         @port = address.port
       end
 

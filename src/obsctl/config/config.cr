@@ -62,6 +62,13 @@ module Obsctl
         # Dials `wss://` instead of `ws://`. obs-websocket itself only serves
         # plain `ws://`, so this is for an OBS behind a TLS-terminating proxy.
         tls : Bool = false,
+        # PKCS#12 presented on `wss://`. Ignored when `tls` is false.
+        client_certificate_file : String? = nil,
+        # Name of the env var that holds the PKCS#12 password, never the
+        # password. Empty means the file has no password.
+        client_certificate_password_env : String? = nil,
+        # `sha256:` and 64 hex digits. Empty keeps the system trust store.
+        relay_fingerprints : Array(String) = [] of String,
         # Three states, not two: absent means "use the conventional variable",
         # while a present-but-empty value means "there is no env password".
         password_env : String? = DEFAULT_PASSWORD_ENV,
@@ -72,17 +79,47 @@ module Obsctl
         reconnect : ReconnectConfig? = nil,
       )
 
+      FINGERPRINT_PATTERN = /\Asha256:[0-9a-f]{64}\z/
+      ENV_NAME_PATTERN    = /\A[A-Za-z_][A-Za-z0-9_]*\z/
+
       def after_initialize : Nil
         # `password_env:` with no value parses as nil; the config model spells
         # that "no environment password" as the empty string.
         @password_env = "" if @password_env.nil?
+        @relay_fingerprints = relay_fingerprints.map(&.downcase)
       end
 
       # Raises `Domain::ConfigInvalid` when the endpoint could not be dialed.
+      #
+      # The certificate fields are ignored when `tls` is false, including a
+      # malformed pin, so an old file and a plain `ws://` dial still load.
       def validate! : Nil
         raise Domain::ConfigInvalid.new("host cannot be empty") if host.blank?
         unless 1 <= port <= 65_535
           raise Domain::ConfigInvalid.new("port must be from 1 to 65535")
+        end
+        validate_relay_tls! if tls
+      end
+
+      private def validate_relay_tls! : Nil
+        if certificate = client_certificate_file
+          if certificate.blank?
+            raise Domain::ConfigInvalid.new("connection.client_certificate_file cannot be empty")
+          end
+        end
+        if env_name = client_certificate_password_env
+          unless env_name.empty? || env_name.matches?(ENV_NAME_PATTERN)
+            raise Domain::ConfigInvalid.new(
+              "connection.client_certificate_password_env must name an environment variable"
+            )
+          end
+        end
+        relay_fingerprints.each do |fingerprint|
+          unless fingerprint.matches?(FINGERPRINT_PATTERN)
+            raise Domain::ConfigInvalid.new(
+              "connection.relay_fingerprints entries must be sha256: and 64 hex digits"
+            )
+          end
         end
       end
     end

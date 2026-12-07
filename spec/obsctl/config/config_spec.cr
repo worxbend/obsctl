@@ -143,6 +143,46 @@ describe Obsctl::Config::Config do
     config.connection.password_env.should eq("")
   end
 
+  it "loads and rewrites optional relay TLS settings" do
+    fingerprint = "sha256:#{"AB" * 32}"
+    config = Obsctl::Config::Config.from_yaml(<<-YAML)
+      version: 1
+      connection:
+        tls: true
+        password_env: ""
+        client_certificate_file: /tmp/obsctl-client.p12
+        client_certificate_password_env: ""
+        relay_fingerprints:
+          - "#{fingerprint}"
+      YAML
+
+    config.connection.client_certificate_file.should eq("/tmp/obsctl-client.p12")
+    config.connection.client_certificate_password_env.should eq("")
+    config.connection.relay_fingerprints.should eq(["sha256:#{"ab" * 32}"])
+
+    rewritten = Obsctl::Config::Config.from_yaml(config.to_yaml)
+    rewritten.connection.client_certificate_file.should eq("/tmp/obsctl-client.p12")
+    rewritten.connection.relay_fingerprints.should eq(config.connection.relay_fingerprints)
+    # An empty password-env name means "no PKCS#12 password" and is not a secret,
+    # so a rewrite may omit it. The file path and the pin have to survive.
+    rewritten.connection.client_certificate_password_env.should be_nil
+  end
+
+  it "rejects a relay fingerprint that is not sha256 and 64 hex digits" do
+    config = Obsctl::Config::Config.new(
+      connection: Obsctl::Config::ConnectionConfig.new(
+        tls: true,
+        password_env: "",
+        relay_fingerprints: ["sha256:abcd"],
+      )
+    )
+
+    error = expect_raises(Obsctl::Domain::ConfigInvalid) do
+      Obsctl::Config::ConfigSchema.validate!(config)
+    end
+    error.message.should eq("connection.relay_fingerprints entries must be sha256: and 64 hex digits")
+  end
+
   it "loads and writes server and top-level reconnect settings" do
     config = Obsctl::Config::Config.from_yaml(<<-YAML)
       version: 1
